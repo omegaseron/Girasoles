@@ -1,0 +1,205 @@
+<!doctype html>
+
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Te amo mi térnurin — Girasoles</title>
+  <style>
+    html,body{height:100%;margin:0;font-family: 'Segoe UI', Roboto, Arial, sans-serif;background:#87CEEB}
+    canvas{display:block;width:100%;height:100vh}
+    .controls{position:fixed;right:12px;top:12px;background:rgba(255,255,255,0.85);padding:8px;border-radius:8px;backdrop-filter:blur(6px)}
+    .controls a{display:inline-block;padding:6px 10px;border-radius:6px;text-decoration:none;background:#ffd166;color:#5a3b00;font-weight:600}
+    .credit{position:fixed;left:12px;bottom:12px;background:rgba(255,255,255,0.6);padding:6px 10px;border-radius:8px;font-size:13px}
+  </style>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div class="controls">
+    <a id="download">Descargar .html</a>
+  </div>
+  <div class="credit">Haz clic en el lienzo para volver a ver la estrella fugaz ✨</div>
+  <script>
+    const canvas = document.getElementById('scene');
+    const ctx = canvas.getContext('2d');
+    let W, H, DPR;function resize(){
+  DPR = window.devicePixelRatio || 1;
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = Math.floor(W * DPR);
+  canvas.height = Math.floor(H * DPR);
+  canvas.style.width = W + 'px';
+  canvas.style.height = H + 'px';
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+}
+resize();
+window.addEventListener('resize', resize);
+
+// utility
+function rand(a,b){return a + Math.random()*(b-a)}
+
+// draw sky gradient
+function drawSky(){
+  const g = ctx.createLinearGradient(0,0,0,H);
+  g.addColorStop(0,'#001233');
+  g.addColorStop(0.15,'#0b3b5a');
+  g.addColorStop(0.45,'#4ea8de');
+  g.addColorStop(1,'#87CEEB');
+  ctx.fillStyle = g;
+  ctx.fillRect(0,0,W,H);
+
+  // subtle stars
+  for(let i=0;i<120;i++){
+    const x = Math.random()*W;
+    const y = Math.random()*H*0.55;
+    const r = Math.random()*1.2;
+    ctx.fillStyle = 'rgba(255,255,255,'+ (0.2+Math.random()*0.8) +')';
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+  }
+}
+
+// sunflower drawing (simple stylized)
+function drawSunflower(x,y,scale,lean){
+  ctx.save();
+  ctx.translate(x,y);
+  ctx.rotate(lean||0);
+  ctx.scale(scale,scale);
+
+  // stem
+  ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(0, -120); ctx.lineWidth = 8; ctx.lineCap='round'; ctx.strokeStyle='#2b6b2b'; ctx.stroke();
+
+  // leaves
+  ctx.beginPath(); ctx.ellipse(-12,-70,22,10, -0.6,0,Math.PI*2); ctx.fillStyle='#286028'; ctx.fill();
+  ctx.beginPath(); ctx.ellipse(12,-92,14,8,0.6,0,Math.PI*2); ctx.fill();
+
+  // petals
+  const petalCount = 22;
+  for(let i=0;i<petalCount;i++){
+    const a = i*(Math.PI*2/petalCount);
+    ctx.save();
+    ctx.rotate(a);
+    ctx.beginPath();
+    ctx.ellipse(0,-40,14,30,0,0,Math.PI*2);
+    ctx.fillStyle = '#ffcf33';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // center
+  ctx.beginPath(); ctx.arc(0,-40,26,0,Math.PI*2);
+  ctx.fillStyle='#5a3720'; ctx.fill();
+  ctx.restore();
+}
+
+// field of sunflowers
+let flowers = [];
+function generateField(){
+  flowers = [];
+  const rows = Math.ceil(H/60)+2;
+  for(let r=0;r<rows;r++){
+    const yBase = H - (r*40) - 20;
+    const count = Math.ceil(W/70) + 4;
+    for(let i=0;i<count;i++){
+      const x = (i* (W/count)) + rand(-30,30);
+      const y = yBase + rand(-8,20);
+      const s = rand(0.6,1.1) * (1 + (r*0.02));
+      const lean = rand(-0.25,0.25);
+      flowers.push({x,y,s,lean});
+    }
+  }
+}
+generateField();
+
+// shooting star object
+let star = null;
+function launchStar(){
+  const startX = rand(-W*0.2, W*0.2);
+  const startY = rand(H*0.05, H*0.25);
+  const endX = W + rand(50,200);
+  const endY = rand(H*0.05, H*0.25);
+  const duration = rand(1200,2000);
+  star = {x:startX,y:startY,tx:endX,ty:endY,t:0,d:duration,text:'Te amo mi térnurin'};
+}
+
+function drawStarTail(x,y,vx,vy,life){
+  ctx.save(); ctx.globalCompositeOperation='lighter';
+  for(let i=0;i<8;i++){
+    const p = i/8;
+    ctx.beginPath(); ctx.moveTo(x - vx*p*40, y - vy*p*40); ctx.lineTo(x - vx*(p+0.6)*40, y - vy*(p+0.6)*40);
+    ctx.lineWidth = 2 + (6*(1-p));
+    ctx.strokeStyle = 'rgba(255,255,220,'+ (0.15 + 0.6*(1-p)) +')'; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+function draw(){
+  // draw sky
+  drawSky();
+
+  // draw sunflowers (back-to-front with slight parallax)
+  for(let i=0;i<flowers.length;i++){
+    const f = flowers[i];
+    drawSunflower(f.x, f.y, f.s, f.lean);
+  }
+
+  // horizon grassy band
+  ctx.fillStyle = 'rgba(28,110,28,0.95)';
+  ctx.fillRect(0,H-64,W,64);
+
+  // star animation
+  if(star){
+    star.t += 16;
+    const p = Math.min(1, star.t / star.d);
+    // ease out
+    const ease = 1 - Math.pow(1-p,3);
+    const x = star.x + (star.tx - star.x) * ease;
+    const y = star.y + (star.ty - star.y) * ease;
+    const vx = (star.tx - star.x) / star.d;
+    const vy = (star.ty - star.y) / star.d;
+
+    drawStarTail(x,y,vx,vy,1-p);
+
+    // core
+    ctx.beginPath(); ctx.arc(x,y,4 + 6*(1-p),0,Math.PI*2);
+    ctx.fillStyle = 'rgba(255,250,220,'+(0.9*(1-p)+0.1)+')'; ctx.fill();
+
+    // text following the star
+    ctx.save();
+    ctx.font = `${24 + 18*(1-p)}px "Brush Script MT", cursive, serif`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = 'rgba(255,245,220,' + (0.95*(1-p)+0.05) + ')';
+    const tx = x + 14;
+    const ty = y - 8;
+    ctx.fillText(star.text, tx, ty);
+    ctx.restore();
+
+    if(p>=1) star = null;
+  }
+
+  requestAnimationFrame(draw);
+}
+
+// initial launch after slight delay
+setTimeout(()=>{ launchStar(); }, 700);
+draw();
+
+// click to relaunch
+canvas.addEventListener('click', ()=>{ launchStar(); });
+
+// download self-contained HTML
+document.getElementById('download').addEventListener('click', ()=>{
+  const blob = new Blob([document.documentElement.outerHTML], {type:'text/html'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'girasoles_te_amo_mi_ternurin.html';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+});
+
+  </script>
+</body>
+</htm
